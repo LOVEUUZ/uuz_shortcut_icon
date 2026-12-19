@@ -38,6 +38,22 @@ Config_window::Config_window(QWidget* parent) :
 		emit sig_configUpdate();
 	});
 	connect(this, &Config_window::sig_configUpdate, main_widget, &MainWidget::slot_modifyConfig);
+	connect(ui.btn_apply_grid, &QPushButton::clicked, this, [this]() {
+		const int columns = ui.spinBox_grid_columns->value();
+		const int rows = ui.spinBox_grid_rows->value();
+		auto* grid = main_widget->icons_inner_widget;
+		if (!grid->setGridSize(columns, rows)) {
+			ui.label_grid_status->setText(tr("现有 %1 个图标，%2 格不足以容纳，请增加行数或列数。")
+				.arg(grid->iconCount()).arg(columns * rows));
+			return;
+		}
+		auto& settings = main_widget->get_jsonConfig();
+		settings["grid_columns"] = columns;
+		settings["grid_rows"] = rows;
+		emit sig_configUpdate();
+		ui.label_grid_status->setText(tr("已应用：%1 列 × %2 行，共 %3 格。")
+			.arg(columns).arg(rows).arg(columns * rows));
+	});
 
 	//日志保留天数配置修改
 	connect(ui.spinBox_log_day, &QSpinBox::valueChanged, this, &Config_window::slot_spinBoxValueChanged);
@@ -89,6 +105,13 @@ void Config_window::closeEvent(QCloseEvent* event) {
 void Config_window::init_config() {
 	json& json_config = main_widget->get_jsonConfig();
 	ui.checkBox_is_everything_search->setChecked(json_config.value("is_everything_search", false));
+	ui.spinBox_grid_columns->setRange(IconGrid::MinColumns, IconGrid::MaxColumns);
+	ui.spinBox_grid_rows->setRange(IconGrid::MinRows, IconGrid::MaxRows);
+	ui.spinBox_grid_columns->setValue(main_widget->icons_inner_widget->gridColumns());
+	ui.spinBox_grid_rows->setValue(main_widget->icons_inner_widget->gridRows());
+	ui.label_grid_hint->setText(tr("每行 %1–%2 格，每列 %3–%4 格；每格保持 %5 × %5。缩小时自动安置越界图标。")
+		.arg(IconGrid::MinColumns).arg(IconGrid::MaxColumns)
+		.arg(IconGrid::MinRows).arg(IconGrid::MaxRows).arg(IconGrid::CellSize));
 
 	//开机启动填充
 	if (!json_config.contains(is_boot_start)) {

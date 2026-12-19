@@ -84,6 +84,53 @@
        </widget>
       </item>
       <item>
+       <layout class="QVBoxLayout" name="gridSettingsLayout">
+        <item>
+         <layout class="QHBoxLayout" name="gridSizeLayout">
+          <item>
+           <widget class="QLabel" name="label_grid_columns">
+            <property name="text"><string>每行格数（列）</string></property>
+            <property name="buddy"><cstring>spinBox_grid_columns</cstring></property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QSpinBox" name="spinBox_grid_columns">
+            <property name="keyboardTracking"><bool>false</bool></property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="label_grid_rows">
+            <property name="text"><string>每列格数（行）</string></property>
+            <property name="buddy"><cstring>spinBox_grid_rows</cstring></property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QSpinBox" name="spinBox_grid_rows">
+            <property name="keyboardTracking"><bool>false</bool></property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btn_apply_grid">
+            <property name="text"><string>应用网格</string></property>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_grid_hint">
+          <property name="wordWrap"><bool>true</bool></property>
+          <property name="text"><string/></property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_grid_status">
+          <property name="wordWrap"><bool>true</bool></property>
+          <property name="text"><string/></property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+      <item>
        <widget class="QWidget" name="widget_6" native="true">
         <property name="minimumSize">
          <size>

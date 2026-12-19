@@ -33,6 +33,12 @@ public:
 
     // Qt 拖放与 Windows 原生拖放共用相同的校验和配置保存逻辑。
     bool addDroppedFile(const QString& fileName, const QPoint& position);
+    bool setGridSize(int columns, int rows);
+    int gridColumns() const { return columns_; }
+    int gridRows() const { return rows_; }
+    int iconCount() const { return static_cast<int>(vec_config.size()); }
+    QSize panelSize() const { return QSize(columns_ * IconGrid::CellSize + 40,
+                                           rows_ * IconGrid::CellSize + 20); }
 
 private:
     // Ui::Icons_inner_widgetClass ui;
@@ -47,12 +53,9 @@ private:
     int emptyDropIndex(const QPoint& position) const;
 
 
-    static constexpr int x = 8;         //一排8个
-    static constexpr int y = 4;         //总共4行
-    static constexpr int SIZE = x * y - 1; //总数4*8=32，然后-1，是因为索引计算从0开始，总共32个
-    static constexpr int icon_button_size = 95;        //每个图标大小是95x95
-
-    static constexpr int SUM = x * y - 1;
+    int columns_ = IconGrid::DefaultColumns;
+    int rows_ = IconGrid::DefaultRows;
+    static constexpr int icon_button_size = IconGrid::CellSize;
 
     void init_coordinateut(); //初始化坐标
     void init_rendering();    //创建并渲染按钮
@@ -62,7 +65,6 @@ private:
     QVector<icon_button*>   vec_iconButton;   //每个按钮的指针
 
 
-    QPushButton*             q_push_button_arr[x][y];
     QVector<QPair<int, int>> vec_coordinate; //icon_button的左上角坐标
     QRect                    first_icon_coordinate;
 

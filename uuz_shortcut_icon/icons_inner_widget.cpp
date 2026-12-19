@@ -1,6 +1,8 @@
 ﻿#include "icons_inner_widget.h"
 
 #include "mainwidget.h"
+#include <algorithm>
+#include <QSet>
 
 using json = nlohmann::json;
 void installHook();
@@ -18,6 +20,18 @@ Icons_inner_widget::Icons_inner_widget(QWidget* parent) :
 
   file_path = QCoreApplication::applicationDirPath() + "/config/config_icon.json";
   init_config();
+
+  auto& settings = MainWidget::get_mainWidget()->get_jsonConfig();
+  int columns = IconGrid::readCount(settings, "grid_columns", IconGrid::DefaultColumns,
+                                    IconGrid::MinColumns, IconGrid::MaxColumns);
+  int rows = IconGrid::readCount(settings, "grid_rows", IconGrid::DefaultRows,
+                                 IconGrid::MinRows, IconGrid::MaxRows);
+  // 手动缩小配置或旧配置不匹配时，先扩容以容纳已有图标。
+  while (columns * rows < iconCount() && rows < IconGrid::MaxRows) ++rows;
+  while (columns * rows < iconCount() && columns < IconGrid::MaxColumns) ++columns;
+  setGridSize(columns, rows);
+  settings["grid_columns"] = columns_;
+  settings["grid_rows"] = rows_;
 
   init_rendering();
 
@@ -37,12 +51,13 @@ void Icons_inner_widget::paintEvent(QPaintEvent* event) {
     QPainter painter(this);
     painter.setPen(QPen(Qt::gray, 1, Qt::DashLine)); // 设置为灰色，宽度为1
 
-    // 在icons_inner_widget内部画出小方块的虚线（下面的加减调整是为了完全与按钮占位适应，手调出来的魔法值）
-    for (int x = 0; x <= width(); x += icon_button_size) {
-      painter.drawLine(x + 12, 0, x + 12, height() - 5); //竖排虚线
+    for (int column = 0; column <= columns_; ++column) {
+      const int x = 12 + column * icon_button_size;
+      painter.drawLine(x, 0, x, rows_ * icon_button_size);
     }
-    for (int y = 0; y <= height(); y += icon_button_size) {
-      painter.drawLine(12, y, width() - 12, y); //横排虚线
+    for (int row = 0; row <= rows_; ++row) {
+      const int y = row * icon_button_size;
+      painter.drawLine(12, y, 12 + columns_ * icon_button_size, y);
     }
   }
 
@@ -332,14 +347,72 @@ void Icons_inner_widget::handleDroppedItem(const QString & fileName, int index) 
 /**初始化每个icon_button的左上角(x,y)坐标*/
 void Icons_inner_widget::init_coordinateut() {
   //1. 以 icons_inner_widget 窗口的坐标为基本计算
-  for (int i = 0; i < y; ++i) {
-    for (int k = 0; k < x; ++k) {
+  vec_coordinate.clear();
+  for (int i = 0; i < rows_; ++i) {
+    for (int k = 0; k < columns_; ++k) {
       int             x_tmp = icon_button_size * k + 12; //12是为了坐标计算居中一些
       int             y_tmp = icon_button_size * i;
       QPair<int, int> pair(x_tmp, y_tmp);
       vec_coordinate.append(pair);
     }
   }
+}
+
+bool Icons_inner_widget::setGridSize(int columns, int rows) {
+  if (columns < IconGrid::MinColumns || columns > IconGrid::MaxColumns
+      || rows < IconGrid::MinRows || rows > IconGrid::MaxRows
+      || columns * rows < iconCount()) return false;
+
+  QVector<int> positions(vec_config.size(), -1);
+  QSet<int> occupied;
+  // 保留仍在范围内的行列位置，再按原顺序安置越界图标。
+  QVector<int> order;
+  for (int i = 0; i < vec_config.size(); ++i) order.append(i);
+  std::stable_sort(order.begin(), order.end(), [this](int a, int b) {
+    return vec_config[a].id < vec_config[b].id;
+  });
+  for (int i : order) {
+    const auto& position = vec_config[i].coordinate;
+    const int column = (position.x - 12) / icon_button_size;
+    const int row = position.y / icon_button_size;
+    const int index = row * columns + column;
+    if (position.x >= 12 && position.y >= 0 && column < columns && row < rows
+        && !occupied.contains(index)) {
+      positions[i] = index;
+      occupied.insert(index);
+    }
+  }
+  int next = 0;
+  for (int i : order) {
+    if (positions[i] >= 0) continue;
+    while (occupied.contains(next)) ++next;
+    positions[i] = next;
+    occupied.insert(next);
+  }
+
+  columns_ = columns;
+  rows_ = rows;
+  init_coordinateut();
+  const auto previousButtons = map_index_button;
+  map_index_button.clear();
+  bool changed = false;
+  for (int i = 0; i < vec_config.size(); ++i) {
+    auto& config = vec_config[i];
+    auto* button = previousButtons.value(config.id, nullptr);
+    const int index = positions[i];
+    const auto& cell = vec_coordinate[index];
+    changed |= config.id != index || config.coordinate.x != cell.first
+                                 || config.coordinate.y != cell.second;
+    config.id = index;
+    config.coordinate = Coordinate(cell.first, cell.second);
+    if (button) {
+      button->setGridPosition(index, QPoint(cell.first, cell.second));
+      map_index_button[index] = button;
+    }
+  }
+  if (changed) modify_config(MOVE);
+  update();
+  return true;
 }
 
 /**创建并渲染按钮*/
@@ -491,6 +564,7 @@ void Icons_inner_widget::slot_showDashedBorder(bool is_moving) {
 
 /**槽，拖动之后修改配置*/
 void Icons_inner_widget::slot_moveModifyConfig(int new_index, int old_index) {
+  if (new_index < 0 || new_index >= vec_coordinate.size()) return;
   //先从保存区获取该按钮对象指针
   auto it = map_index_button.find(old_index);
   if (it == map_index_button.end()) {
@@ -577,14 +651,14 @@ void Icons_inner_widget::slot_openIconPath(int id) {
 
 /**槽，寻找存放icon按钮的位置*/
 int Icons_inner_widget::findEmptyPosition() {
-  for (int index = 0; index < SUM; ++index) {
+  for (int index = 0; index < vec_coordinate.size(); ++index) {
     if (auto it = map_index_button.find(index); it != map_index_button.end()) {
       //查到了,说明该位置有按钮了，跳过继续下一个
       continue;
     }
     return index;
   }
-  qWarning() << "无可用位置,请检查内容是否多余 " << SUM + 1 << " 个";
+  qWarning() << "无可用位置，当前网格容量为" << vec_coordinate.size();
   return -1;
 }
 

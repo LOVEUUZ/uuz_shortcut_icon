@@ -6,6 +6,24 @@
 // using namespace std;
 using json = nlohmann::json;
 
+namespace IconGrid {
+constexpr int CellSize = 95;
+constexpr int DefaultColumns = 8;
+constexpr int DefaultRows = 4;
+constexpr int MinColumns = 2;
+constexpr int MaxColumns = 12;
+constexpr int MinRows = 2;
+constexpr int MaxRows = 8;
+
+inline int readCount(const json& settings, const char* key, int fallback, int minimum, int maximum) {
+  const auto it = settings.find(key);
+  if (it == settings.end() || !it->is_number_integer()) return fallback;
+  if (*it < minimum) return minimum;
+  if (*it > maximum) return maximum;
+  return it->get<int>();
+}
+}
+
 class Coordinate {
   public:
     int x;

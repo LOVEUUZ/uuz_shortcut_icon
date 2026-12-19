@@ -207,7 +207,7 @@ bool icon_button::openFile(const QString & filePath) {
 int icon_button::calculateClosestIndex(const QPoint & pos) {
   for (int i = 0; i < vec_coordinate->size(); ++i) {
     const auto & coordinate = vec_coordinate->at(i);
-    QRect        rect(coordinate.first, coordinate.second, 95, 95);
+    QRect        rect(coordinate.first, coordinate.second, IconGrid::CellSize, IconGrid::CellSize);
     //找到目前鼠标停留的坐标与之对应的按钮预留位
     if (rect.contains(pos)) {
       //判断当前位置上是否已经有其他图标了，如果有，则放弃本次移动事件

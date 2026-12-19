@@ -28,7 +28,13 @@ class icon_button : public QToolButton {
       return true;
     }
 
-    int ID; //其实索引，按照格子位置来排的，0-31
+    int ID; // 当前网格中的格子索引
+    void setGridPosition(int index, const QPoint& position) {
+      ID = index;
+      config.id = index;
+      config.coordinate = Coordinate(position.x(), position.y());
+      move(position);
+    }
 
     QString getFilePath() { return filePath; }
 

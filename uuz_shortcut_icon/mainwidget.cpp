@@ -271,7 +271,9 @@ void MainWidget::init_search_line() {
 
 void MainWidget::updateSearchVisibility() {
   const bool enabled = json_config.value("is_everything_search", false);
-  if (everything_search_enabled_ == enabled && search_line->isHidden() == !enabled) return;
+  const QSize panelSize = icons_inner_widget->panelSize();
+  if (everything_search_enabled_ == enabled && search_line->isHidden() == !enabled
+      && stacked_widget->size() == panelSize) return;
   everything_search_enabled_ = enabled;
 
   if (!enabled) {
@@ -285,7 +287,9 @@ void MainWidget::updateSearchVisibility() {
   search_line->setAttribute(Qt::WA_TransparentForMouseEvents, !enabled);
   search_line->setEnabled(enabled);
   search_line->setVisible(enabled);
-  // 搜索关闭时用均衡的留白将窗口调整为约 16:9，保留原来的图标网格坐标。
+  search_line->setFixedSize(panelSize.width(), 60);
+  stacked_widget->setFixedSize(panelSize);
+  // 保留均衡的留白，默认 8 列 4 行时窗口约为 16:9。
   v_search_and_grid->setContentsMargins(5, enabled ? 0 : 28, 5, enabled ? 0 : 28);
   stacked_widget->setContentsMargins(enabled ? 10 : 8, enabled ? 5 : 10,
                                      enabled ? 5 : 8, 10);
@@ -309,14 +313,13 @@ void MainWidget::init_layout() {
   topLayout->setSpacing(5);                  // 设置上部布局内部组件间距为5
 
   search_line = new Search_line(this);
-  search_line->setFixedSize(800, 60);                                     // 设置上部 QLineEdit 的固定高度为60
+  search_line->setFixedHeight(60);
   search_line->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed); // 设置为可扩展，宽度可以填满
 
   topLayout->addWidget(search_line);
 
   // 3. 下半部分布局，并设置边距和间距
   stacked_widget = new QStackedWidget(this);
-  stacked_widget->setFixedSize(800, 400);
   stacked_widget->setContentsMargins(10, 5, 5, 10); // 设置内边距
 
   iconsLayout = new QVBoxLayout(stacked_widget);
@@ -325,6 +328,8 @@ void MainWidget::init_layout() {
 
   // 4. 创建内部 widget 并设置大小和颜色,添加进入栈窗口显示
   icons_inner_widget = new Icons_inner_widget(stacked_widget);
+  stacked_widget->setFixedSize(icons_inner_widget->panelSize());
+  search_line->setFixedWidth(stacked_widget->width());
   // icons_inner_widget->setStyleSheet("background-color: #123456;"); // 设置背景颜色
   // icons_inner_widget->setContentsMargins(5, 5, 5, 5);
   // iconsLayout->addWidget(icons_inner_widget); // 添加到布局中
