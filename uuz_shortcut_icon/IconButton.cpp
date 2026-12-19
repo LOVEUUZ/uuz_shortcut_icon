@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "icons_inner_widget.h"
+#include "icon_launcher.h"
 
 #include "mainwidget.h"
 class MainWidget;
@@ -106,14 +107,7 @@ void icon_button::mouseReleaseEvent(QMouseEvent* event) {
       else move(original_pos);
     }
     else {
-      // 24-11-20 打开对应程序（可能是源文件也可能是快捷方式，如果打开失败则尝试打开源文件）
-      if (!openFile(filePath)) {
-        if (!openFile(fileOrigenPath)) {
-          qWarning() << "无法打开文件filePath：" << filePath << "和 fileOrigenPath: " << fileOrigenPath;
-          //弹出提示框
-          QMessageBox::warning(this, "错误", "无法打开文件，请检查文件是否存在或者是否有权限打开");
-        }
-      }
+      openFile();
     }
     // 恢复样式
     setStyleSheet("QToolButton { background-color: #b7b7b7; border: 1px solid #888; border-radius: 5px; }");
@@ -169,37 +163,13 @@ void icon_button::leaveEvent(QEvent* event) {
 
 extern bool is_install_hook; //来自icons_inner_widget.cpp 用于控制界面是否是锁定状态
 
-bool icon_button::openFile(const QString & filePath) {
-  QString   filePath_tmp = QDir::toNativeSeparators(filePath); // 转为本地格式
-  QFileInfo fileInfo(filePath_tmp);
-  QString   directory = fileInfo.absolutePath();
-
-  // 保存当前工作目录
-  QString currentDir = QDir::currentPath();
-
-  // 改变当前工作目录（有些汉化组封包的gal就不行，必须要切过去才能运行，要不然会提示各种找不到）
-  QDir::setCurrent(directory);
-
-  // 打开文件/文件夹
-  QUrl fileUrl = QUrl::fromLocalFile(filePath_tmp);  // 转为url
-  bool state   = QDesktopServices::openUrl(fileUrl); // 使用该函数可以打开exe，也能打开jpg，txt等文件
-
-  qInfo() << "Starting process:" << filePath_tmp;
-
-  // 恢复原来的工作目录
-  QDir::setCurrent(currentDir);
-
-  // 主动失去焦点，隐藏主窗口
+void icon_button::openFile() {
+  if (!IconLauncher::open(filePath, fileOrigenPath, config.runAsAdmin)) return;
   if (is_install_hook) {
-    QWidget* widget_ = this->parentWidget()->parentWidget()->parentWidget();
-    // this->icons_inner_widget->stacked_widget->MainWidget
-    auto mainWidget = qobject_cast<MainWidget*>(widget_);
-    if (mainWidget != nullptr) {
+    if (auto* mainWidget = qobject_cast<MainWidget*>(window())) {
       emit mainWidget->sig_moveFocus(nullptr);
     }
   }
-
-  return state;
 }
 
 

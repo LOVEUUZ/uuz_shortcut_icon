@@ -29,7 +29,6 @@ class Icons_inner_widget : public QWidget {
 
 public:
     Icons_inner_widget(QWidget* parent = nullptr);
-    ~Icons_inner_widget() override;
 
     // Qt 拖放与 Windows 原生拖放共用相同的校验和配置保存逻辑。
     bool addDroppedFile(const QString& fileName, const QPoint& position);
@@ -72,9 +71,6 @@ private:
 
     //配置文件相关
     QString         file_path;
-    QFile*          file_config;
-    QString         qstr_config_content;
-    std::string     str_config_content;
     QVector<Config> vec_config;
     QString         first_create_config();
     void            init_config();
@@ -82,10 +78,8 @@ private:
     //配置界面
     // QMainWindow* config_window;
 
-    enum Config_operate { ADD, DEL, MOVE, MODIFY };
-
-    bool modify_config(Config_operate opt, const Config& config);
-    bool modify_config(Config_operate opt);
+    bool saveConfig() const;
+    void setRunAsAdmin(int id, bool enabled);
     int  findEmptyPosition(); //寻找新增可用位置
 
 public:

@@ -19,6 +19,7 @@ json Config::toJson() const {
     {"creationTime", creationTime},
     {"lastMoveTime", lastMoveTime},
     {"coordinate", coordinate.toJson()},
+    {"runAsAdmin", runAsAdmin},
     // {"count", count}
   };
 }
@@ -42,6 +43,8 @@ Config Config::fromJson(const json & j) {
   config.creationTime = j.at("creationTime").get<std::string>();
   config.lastMoveTime = j.at("lastMoveTime").get<std::string>();
   config.coordinate   = Coordinate::fromJson(j.at("coordinate"));
+  const auto admin = j.find("runAsAdmin");
+  config.runAsAdmin = admin != j.end() && admin->is_boolean() && admin->get<bool>();
   // config.count = j.at("count").get<int>();
   return config;
 }

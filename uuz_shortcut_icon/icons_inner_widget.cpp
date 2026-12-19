@@ -2,6 +2,7 @@
 
 #include "mainwidget.h"
 #include <algorithm>
+#include <QSaveFile>
 #include <QSet>
 
 using json = nlohmann::json;
@@ -39,10 +40,6 @@ Icons_inner_widget::Icons_inner_widget(QWidget* parent) :
   for (auto icon_button : vec_iconButton) {
     init_button_connect(icon_button);
   }
-}
-
-Icons_inner_widget::~Icons_inner_widget() {
-  file_config->close();
 }
 
 /**重绘，主要用于拖动的时候显示和隐藏虚线*/
@@ -103,6 +100,9 @@ void Icons_inner_widget::contextMenuEvent(QContextMenuEvent* event) {
 
     // 添加菜单项
     QAction* action_open_icon_path = contextMenu.addAction(tr("打开路径"));
+    QAction* action_run_as_admin = contextMenu.addAction(tr("以管理员身份运行"));
+    action_run_as_admin->setCheckable(true);
+    action_run_as_admin->setVisible(false);
     QAction* action_add_icon = contextMenu.addAction(tr("新增文件"));
     QAction* action_add_folder = contextMenu.addAction(tr("新增文件夹"));
     QAction* action_change_show_name = contextMenu.addAction(tr("修改名称"));
@@ -136,7 +136,7 @@ void Icons_inner_widget::contextMenuEvent(QContextMenuEvent* event) {
         action_delete_icon->setEnabled(false);
         action_change_show_name->setEnabled(false);
         // 根据鼠标当前相对于该窗口的坐标偏移，可以判断是否在某个格子内，然后判断该格子当前是否有映射
-        QPoint localPos = this->mapFromGlobal(QCursor::pos());
+        QPoint localPos = event->pos();
 
 #ifdef _DEBUG
         qDebug() << localPos.x() << "," << localPos.y();
@@ -148,6 +148,8 @@ void Icons_inner_widget::contextMenuEvent(QContextMenuEvent* event) {
             if (coordinateRange.contains(localPos)) {
                 // 包含在内，只要有一个包含在内就能退出循环了
                 action_open_icon_path->setEnabled(true);
+                action_run_as_admin->setChecked(vec_config[i].runAsAdmin);
+                action_run_as_admin->setVisible(true);
                 action_delete_icon->setEnabled(true);
                 action_change_show_name->setEnabled(true); // 默认禁用
 
@@ -162,32 +164,23 @@ void Icons_inner_widget::contextMenuEvent(QContextMenuEvent* event) {
     qDebug() << "id ==> " << id;
 #endif
 
-    // 获取窗口的高度
-    int windowHeight = this->height();
-
-    // 获取鼠标相对于窗口的位置
-    QPoint localPos = this->mapFromGlobal(event->globalPos());
-
-    // 判断鼠标是否在窗口底部100px内
-    bool isNearBottom = (windowHeight - localPos.y()) <= 130;
-
-    // 计算菜单的弹出位置
-    QPoint menuPos;
-    if (isNearBottom) {
-        // 如果靠近底部，菜单向上弹出
-        menuPos = this->mapToGlobal(QPoint(localPos.x(), localPos.y() - contextMenu.sizeHint().height()));
-    }
-    else {
-        // 否则正常弹出
-        menuPos = event->globalPos();
-    }
+    // 菜单超出抽屉时，点击菜单会被全局鼠标钩子识别为点击窗口外。
+    const QSize menuSize = contextMenu.sizeHint();
+    QPoint pos = event->pos();
+    if (pos.y() + menuSize.height() > height()) pos.ry() -= menuSize.height();
+    pos.setX(qBound(0, pos.x(), qMax(0, width() - menuSize.width())));
+    pos.setY(qBound(0, pos.y(), qMax(0, height() - menuSize.height())));
+    const QPoint menuPos = mapToGlobal(pos);
 
     // 执行菜单并处理选择
     if (QAction* selectedAction = contextMenu.exec(menuPos)) {
         if (selectedAction == action_open_icon_path) {
             slot_openIconPath(id);
         }
-        if (selectedAction == action_add_icon) {
+        else if (selectedAction == action_run_as_admin) {
+            setRunAsAdmin(id, action_run_as_admin->isChecked());
+        }
+        else if (selectedAction == action_add_icon) {
             slot_addIcon();
         }
         else if (selectedAction == action_add_folder) {
@@ -340,7 +333,7 @@ void Icons_inner_widget::handleDroppedItem(const QString & fileName, int index) 
 
   //更新配置文件,回写进配置文件
   qDebug() << "新增内容 》》》 " << QString::fromUtf8(config.toJson().dump(4));
-  modify_config(ADD, config);
+  saveConfig();
   qInfo() << "新增成功";
 }
 
@@ -410,7 +403,7 @@ bool Icons_inner_widget::setGridSize(int columns, int rows) {
       map_index_button[index] = button;
     }
   }
-  if (changed) modify_config(MOVE);
+  if (changed) saveConfig();
   update();
   return true;
 }
@@ -482,71 +475,51 @@ void Icons_inner_widget::init_config() {
     return;
   }
 
-  file_config = new QFile(file_path);
-  // 可读可写模式打开文件
-  if (file_config->open(QIODevice::ReadWrite | QIODevice::Text)) {
-    // 如果文件无内容，写入基础内容
-    if (file_config->readAll().isEmpty()) {
-#ifdef _DEBUG
-            qDebug() << "File created:" << file_path;
-#endif
-      QTextStream out(file_config);
-      out << first_create_config(); // 写入
-    }
+  QFile file(file_path);
+  if (!file.open(QIODevice::ReadOnly) && file.exists()) {
+    qWarning() << "无法读取图标配置" << file.errorString();
+    return;
   }
-
-  // 读取文件内容
-  file_config->seek(0);
-  qstr_config_content   = file_config->readAll();
-  str_config_content    = qstr_config_content.toStdString();
-  json config_jsonArray = json::parse(str_config_content);
-  for (auto & config_json : config_jsonArray) {
-    vec_config.push_back(Config::fromJson(config_json));
+  const auto data = file.isOpen() ? file.readAll() : QByteArray();
+  if (file.isOpen() && file.error() != QFileDevice::NoError) {
+    qWarning() << "无法读取图标配置" << file.errorString();
+    return;
   }
+  file.close();
+  const bool create = data.trimmed().isEmpty();
+  const auto items = json::parse(create ? first_create_config().toStdString() : data.toStdString());
+  for (const auto& item : items) vec_config.push_back(Config::fromJson(item));
+  if (create) saveConfig();
 }
 
-/**增加/移除 配置项目*/
-bool Icons_inner_widget::modify_config(Config_operate opt, const Config & config) {
-  file_config->seek(0);
-  QTextStream out(file_config);
-  switch (opt) {
-    case ADD: {
-      // config_jsonArray.push_back(config.toJson());
-      json config_jsonArray;
-      for (const auto & config1 : vec_config) {
-        config_jsonArray.push_back(config1.toJson());
-      }
-      file_config->resize(0);
-      out << QString::fromUtf8(config_jsonArray.dump(4));
-      qInfo() << "写入新配置成功";
-      return true;
-    }
-    case DEL: {
-      json config_jsonArray;
-      for (const auto & config1 : vec_config) {
-        config_jsonArray.push_back(config1.toJson());
-      }
-      file_config->resize(0);
-      out << QString::fromUtf8(config_jsonArray.dump(4));
-      return true;
-    }
-    case MODIFY: //修改和移动同性质
-    case MOVE: {
-      json config_jsonArray;
-      for (const auto & config1 : vec_config) {
-        config_jsonArray.push_back(config1.toJson());
-      }
-      file_config->resize(0);
-      out << QString::fromUtf8(config_jsonArray.dump(4));
-      return true;
-    }
-    default: { return false; }
+// 原子替换，避免写入失败时丢失原配置或留下不完整的权限设置。
+bool Icons_inner_widget::saveConfig() const {
+  json items = json::array();
+  for (const auto& item : vec_config) items.push_back(item.toJson());
+  const auto data = QByteArray::fromStdString(items.dump(4));
+  QSaveFile file(file_path);
+  if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
+    qWarning() << "无法保存图标配置" << file.errorString();
+    return false;
   }
+  return true;
 }
 
-bool Icons_inner_widget::modify_config(Config_operate opt) {
-  Config occupy;
-  return modify_config(opt, occupy);
+void Icons_inner_widget::setRunAsAdmin(int id, bool enabled) {
+  auto* button = map_index_button.value(id, nullptr);
+  if (!button) return;
+  for (auto& item : vec_config) {
+    if (item.id != id) continue;
+    const bool previous = item.runAsAdmin;
+    item.runAsAdmin = enabled;
+    if (saveConfig()) {
+      button->setRunAsAdmin(enabled);
+    } else {
+      item.runAsAdmin = previous;
+      QMessageBox::warning(this, tr("保存失败"), tr("无法写入图标配置，已保留原来的启动权限。"));
+    }
+    return;
+  }
 }
 
 
@@ -598,7 +571,7 @@ void Icons_inner_widget::slot_moveModifyConfig(int new_index, int old_index) {
       break;
     }
   }
-  modify_config(MOVE);
+  saveConfig();
 }
 
 /**槽，将修改的配置回写进文件*/
@@ -627,7 +600,7 @@ void Icons_inner_widget::slot_modifyConfig(const Config & config_) {
       break;
     }
   }
-  modify_config(MODIFY);
+  saveConfig();
 }
 
 /**槽，点击按钮的时候打开对应文件夹*/
@@ -705,7 +678,7 @@ void Icons_inner_widget::slot_addIcon() {
   vec_config.push_back(config);
 
   //更新配置文件,回写进配置文件
-  modify_config(ADD, config);
+  saveConfig();
   qInfo() << "新增成功";
 
   installHook();
@@ -767,7 +740,7 @@ void Icons_inner_widget::slot_deleteIcon(int id) {
       return config.id == id;
     });
 
-    modify_config(DEL);
+    saveConfig();
   }
 }
 

@@ -2,7 +2,6 @@
 
 #include <QToolButton>
 #include <QFileIconProvider>
-#include <QDesktopServices>
 #include <QDir>
 #include <QLineEdit>
 #include <QMouseEvent>
@@ -37,6 +36,7 @@ class icon_button : public QToolButton {
     }
 
     QString getFilePath() { return filePath; }
+    void setRunAsAdmin(bool enabled) { config.runAsAdmin = enabled; }
 
   protected:
     void mousePressEvent(QMouseEvent* event) override;
@@ -47,7 +47,7 @@ class icon_button : public QToolButton {
 
   private:
     void init_icon(const QString & filePath);
-    bool openFile(const QString & filePath);
+    void openFile();
     void updateIcon(const QString & filePath);
     int  calculateClosestIndex(const QPoint & pos);
 

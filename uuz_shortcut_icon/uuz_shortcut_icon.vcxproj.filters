@@ -68,6 +68,9 @@
     <ClCompile Include="IconButton.cpp">
       <Filter>Source Files\window</Filter>
     </ClCompile>
+    <ClCompile Include="icon_launcher.cpp">
+      <Filter>Source Files\tools</Filter>
+    </ClCompile>
     <ClCompile Include="icons_inner_widget.cpp">
       <Filter>Source Files\window</Filter>
     </ClCompile>
@@ -137,6 +140,9 @@
   <ItemGroup>
     <ClInclude Include="config.h">
       <Filter>Header Files\Component</Filter>
+    </ClInclude>
+    <ClInclude Include="icon_launcher.h">
+      <Filter>Header Files\tools</Filter>
     </ClInclude>
     <ClInclude Include="Everything.h">
       <Filter>Header Files\Component</Filter>

@@ -115,6 +115,7 @@
     <ClCompile Include="Everything.c" />
     <ClCompile Include="HighlightFrame.cpp" />
     <ClCompile Include="IconButton.cpp" />
+    <ClCompile Include="icon_launcher.cpp" />
     <ClCompile Include="icons_inner_widget.cpp" />
     <ClCompile Include="keyEvent.cpp" />
     <ClCompile Include="logger.cpp" />
@@ -146,6 +147,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="config.h" />
+    <ClInclude Include="icon_launcher.h" />
     <QtMoc Include="HighlightFrame.h" />
     <ClInclude Include="json.hpp" />
     <QtMoc Include="OverlayWidget.h" />

@@ -46,6 +46,7 @@ class Config {
     std::string creationTime;   //创建时间
     std::string lastMoveTime;   //修改时间
     Coordinate  coordinate;     //坐标
+    bool        runAsAdmin = false; // 仅此图标请求管理员权限
     // int count;
 
     json          toJson() const;
